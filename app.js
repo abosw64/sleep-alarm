@@ -70,8 +70,8 @@
     persist(); show('night'); run();
   }
   const persist = () => {
-    const { start, target, windowMin, epochs, onset } = app.det;
-    save('session', { start, target, windowMin, epochs, onset });
+    const { start, target, windowMin, epochs, onset, gaps } = app.det;
+    save('session', { start, target, windowMin, epochs, onset, gaps });
   };
   const run = () => { clearInterval(timer); timer = setInterval(tick, 150); tick(); };
 
@@ -89,11 +89,12 @@
       peak = Math.max(peak ?? -120, 10 * Math.log10(s / buf.length + 1e-12));
     }
     if (now - lastSec >= 1000) {
-      app.micOk = micLive();
       app.det.addSecond(now, peak, motion);
+      app.micOk = micLive() && !app.det.micDead;
       peak = null; motion = 0; lastSec = now;
       if (!app.micOk && now - micRetry > 30000) { micRetry = now; ctx.resume(); openMic().catch(() => {}); }
-      if (app.det.epochs.length !== savedCount) { savedCount = app.det.epochs.length; persist(); }
+      const count = app.det.epochs.length + app.det.gaps.length;
+      if (count !== savedCount) { savedCount = count; persist(); }
       paint(now, 'Alarm by ' + fmt(app.det.target) + (app.micOk ? '' : ' · microphone interrupted'));
     }
     const why = app.det.decide(now);
@@ -166,12 +167,12 @@
     clearInterval(timer); stopSound(); closeMic();
     window.removeEventListener('devicemotion', onMotion);
     lock?.release().catch(() => {}); lock = null;
-    const { start, target, onset, epochs } = app.det;
-    save('nights', [...load('nights', []), { start, target, onset, wokeAt: app.rangAt || null, reason: app.reason || 'cancelled', epochs }].slice(-14));
+    const { start, target, onset, epochs, gaps } = app.det;
+    save('nights', [...load('nights', []), { start, target, onset, wokeAt: app.rangAt || null, reason: app.reason || 'cancelled', epochs, gaps }].slice(-14));
     localStorage.removeItem('session');
-    // Compact: [seconds since start, activity in thousandths] per half minute
+    // Compact: e = [seconds since start, activity in thousandths] per half minute, x = half minutes without a microphone
     queue({ start, target, onset, wokeAt: app.rangAt || null, stoppedAt: Date.now(), reason: app.reason || 'cancelled', window: app.det.windowMin,
-      e: epochs.map(x => [Math.round((x.t - start) / 1000), Math.round(x.s * 1000)]) });
+      e: epochs.map(x => [Math.round((x.t - start) / 1000), Math.round(x.s * 1000)]), x: gaps.map(t => Math.round((t - start) / 1000)) });
     Object.assign(app, { det: null, ringing: false, snoozeUntil: null, reason: null, rangAt: null });
     refresh(); show('setup');
   }
@@ -221,8 +222,9 @@
     const s = load('session', null), n = load('nights', []), l = n[n.length - 1];
     $('resume').hidden = !(s && s.target > Date.now());
     $('export').hidden = !n.length;
-    $('last').textContent = l ? `Last night: started ${fmt(l.start)}, ` + (l.onset ? `asleep around ${fmt(l.onset)} (estimate), ` : '') +
-      (l.wokeAt ? `alarm at ${fmt(l.wokeAt)} (${l.reason === 'light' ? 'light sleep' : 'latest time'}).` : 'ended by you.') : '';
+    $('last').textContent = l ? `Last night: started ${fmt(l.start)}, ` + (l.onset ? `settled by about ${fmt(l.onset)}, ` : '') +
+      (l.wokeAt ? `alarm at ${fmt(l.wokeAt)} (${l.reason === 'light' ? 'light sleep' : 'latest time'}).` : 'ended by you.') +
+      (l.gaps?.length ? ` The microphone was off for about ${Math.ceil(l.gaps.length / 2)} min.` : '') : '';
   }
 
   $('start').onclick = () => begin();

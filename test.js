@@ -54,6 +54,21 @@ test('sleep onset follows restlessness', () => {
 test('no microphone still rings at target', () => {
   const r = night(() => null); assert.equal(r.why, 'target'); assert.equal(r.minute, 480);
 });
+test('lying still from the start is not instant sleep', () => {
+  const on = (night(quiet).d.onset - T0) / MIN; assert.ok(on >= 10 && on < 15, String(on));
+});
+test('microphone cutting out is a gap, not quiet sleep', () => {
+  const d = new Detector({ start: T0, target: T0 + 480 * MIN });
+  for (let s = 0; s <= 3600; s++) d.addSecond(T0 + s * 1000, s < 1800 ? quiet(0, s) : null, 0.02);
+  assert.ok(d.gaps.length >= 58, String(d.gaps.length)); assert.ok(d.epochs.length <= 61, String(d.epochs.length));
+});
+test('a minute of pure digital silence counts as a dead microphone', () => {
+  const d = new Detector({ start: T0, target: T0 + 480 * MIN });
+  for (let s = 0; s <= 3600; s++) d.addSecond(T0 + s * 1000, s < 1800 ? quiet(0, s) : -120, 0.02);
+  assert.ok(d.micDead); assert.ok(d.gaps.length >= 55, String(d.gaps.length));
+  for (let s = 3601; s <= 3700; s++) d.addSecond(T0 + s * 1000, -60, 0);
+  assert.ok(!d.micDead);
+});
 test('target rolls to tomorrow', () => {
   assert.equal(nextTarget('07:00', T0) - T0, 8 * 60 * MIN);
   assert.equal(nextTarget('23:30', T0) - T0, 30 * MIN);
