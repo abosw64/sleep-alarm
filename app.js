@@ -4,8 +4,9 @@
   const fmt = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  const app = window.app = { det: null, ringing: false, snoozeUntil: null, reason: null, micOk: false };
-  let ctx, stream, analyser, buf, lock, timer, chime, peak = null, motion = 0, lastSec = 0, savedCount = 0, micRetry = 0;
+  const app = window.app = { det: null, ringing: false, snoozeUntil: null, reason: null, micOk: false, get sound() { return chime && { level: chime.out.gain.value, firm: chime.firm }; } };
+  let chime = null;
+  let ctx, stream, analyser, buf, lock, timer, peak = null, motion = 0, lastSec = 0, savedCount = 0, micRetry = 0;
 
   const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} };
   const show = id => ['setup', 'night', 'ring'].forEach(s => { $(s).hidden = s !== id; });
@@ -104,33 +105,58 @@
     $('face').style.transform = `translate(${(m % 9 - 4) * 5}px,${(m % 13 - 6) * 9}px)`;
   }
 
-  function startSound(rampSec) {
+  // Soft, slow tones that build up over rampSec. If they're ignored, a firmer chime takes over.
+  // Once the latest wake time passes, the build-up is cut short so it can't let you oversleep.
+  function startSound(rampSec, target = Infinity) {
     stopSound();
     session('playback'); // full speaker volume, not affected by silent mode
     ctx.resume();
     const out = ctx.createGain(); out.connect(ctx.destination);
-    out.gain.setValueAtTime(0.08, ctx.currentTime);
-    out.gain.linearRampToValueAtTime(0.9, ctx.currentTime + rampSec);
+    const echo = ctx.createDelay(1), back = ctx.createGain();
+    echo.delayTime.value = 0.45; back.gain.value = 0.3;
+    echo.connect(back).connect(echo); echo.connect(out);
+    const rise = (from, sec) => {
+      out.gain.cancelScheduledValues(ctx.currentTime);
+      out.gain.setValueAtTime(from, ctx.currentTime);
+      out.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + sec);
+    };
+    rise(0.03, rampSec);
+    const c = chime = { out, firm: false, id: 0 };
+    let fullAt = Date.now() + rampSec * 1000, step = 0;
+    const tone = (f, delay, attack, length, level, type) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + 0.05 + delay;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      o.connect(g); g.connect(out); if (type === 'sine') g.connect(echo);
+      o.start(t); o.stop(t + length + 0.05);
+    };
+    const gentle = [[523, 784], [587, 880], [659, 1047], [784, 1175], [659, 988], [587, 784]];
     const beat = () => {
-      if (ctx.state !== 'running') { ctx.resume(); return; }
-      [659, 784, 988, 1319].forEach((f, i) => {
-        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + 0.05 + i * 0.22;
-        o.type = 'triangle'; o.frequency.value = f;
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.7, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-        o.connect(g).connect(out); o.start(t); o.stop(t + 0.65);
-      });
+      if (chime !== c) return;
+      if (ctx.state !== 'running') { ctx.resume(); c.id = setTimeout(beat, 500); return; }
+      const now = Date.now();
+      if (now >= target && fullAt > now + 45000) { fullAt = now + 45000; rise(Math.max(0.03, out.gain.value), 45); }
+      c.firm = now > fullAt + 90000;
+      if (c.firm) {
+        [659, 784, 988, 1319].forEach((f, i) => tone(f, i * 0.22, 0.02, 0.6, 0.7, 'triangle'));
+        c.id = setTimeout(beat, 1500);
+      } else {
+        const [low, high] = gentle[step++ % gentle.length];
+        tone(low, 0, 0.25, 3, 0.45, 'sine'); tone(high, 0.6, 0.3, 2.8, 0.3, 'sine');
+        c.id = setTimeout(beat, now < fullAt ? 3200 : 2400);
+      }
     };
     beat();
-    chime = { id: setInterval(beat, 1500), out };
   }
   function stopSound() {
     if (!chime) return;
-    clearInterval(chime.id); chime.out.disconnect(); chime = null;
+    clearTimeout(chime.id); chime.out.disconnect(); chime = null;
   }
   function ring(why) {
     app.ringing = true; app.reason = why; app.rangAt ||= Date.now();
     closeMic();
-    startSound(why === 'light' ? 45 : 10);
+    // Up to 4 minutes when there's time to spare, quicker at the latest wake time or after a snooze past it
+    startSound(why === 'light' && Date.now() < app.det.target ? 240 : 60, app.det.target);
     $('ringTime').textContent = fmt(Date.now());
     $('why').textContent = why === 'light' ? 'You seemed to be sleeping lightly.' : 'This is your latest wake time.';
     show('ring');
@@ -201,7 +227,7 @@
   $('resume').onclick = () => begin(load('session', null));
   $('testBtn').onclick = () => {
     ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-    startSound(3); setTimeout(() => { if (!app.ringing) stopSound(); }, 6000);
+    startSound(12); setTimeout(() => { if (!app.ringing) stopSound(); }, 18000); // sped-up preview
   };
   $('snooze').onclick = () => { stopSound(); app.ringing = false; app.snoozeUntil = Date.now() + 5 * 60000; show('night'); };
   $('export').onclick = () => {
