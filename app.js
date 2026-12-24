@@ -142,8 +142,45 @@
     const { start, target, onset, epochs } = app.det;
     save('nights', [...load('nights', []), { start, target, onset, wokeAt: app.rangAt || null, reason: app.reason || 'cancelled', epochs }].slice(-14));
     localStorage.removeItem('session');
+    // Compact: [seconds since start, activity in thousandths] per half minute
+    queue({ start, target, onset, wokeAt: app.rangAt || null, stoppedAt: Date.now(), reason: app.reason || 'cancelled', window: app.det.windowMin,
+      e: epochs.map(x => [Math.round((x.t - start) / 1000), Math.round(x.s * 1000)]) });
     Object.assign(app, { det: null, ringing: false, snoozeUntil: null, reason: null, rangAt: null });
     refresh(); show('setup');
+  }
+  // Optional: send each night to the user's own Google Form. The form address is only stored on the phone,
+  // set by opening the page once with #sync=FORM_ID,ENTRY_ID. Unsent nights wait in 'outbox'.
+  let sending = false;
+  async function flush() {
+    const sync = load('sync', null);
+    if (!sync || sending) return;
+    sending = true;
+    try {
+      for (let box = load('outbox', []); box.length; box = load('outbox', [])) {
+        $('sync').textContent = 'Sending night data…';
+        // Google doesn't let the page read the reply, so this only proves the request went out.
+        await fetch(`https://docs.google.com/forms/d/e/${sync.form}/formResponse`, {
+          method: 'POST', mode: 'no-cors', body: new URLSearchParams({ ['entry.' + sync.entry]: JSON.stringify(box[0]) })
+        });
+        save('outbox', box.slice(1));
+      }
+      $('sync').textContent = `Night times and activity levels are sent to the linked Google Form. Phone ID: ${deviceId().slice(0, 6)}`;
+    } catch { $('sync').textContent = "Couldn't send the night data. It will retry when you're online."; }
+    sending = false;
+  }
+  // Random per-phone ID, so nights from different phones can be told apart without a name.
+  function deviceId() {
+    let id = load('deviceId', null);
+    if (!id) { id = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); save('deviceId', id); }
+    return id;
+  }
+  const queue = item => { if (load('sync', null)) { save('outbox', [...load('outbox', []), { id: deviceId(), ...item }].slice(-14)); flush(); } };
+  function readSetupLink() {
+    const m = location.hash.match(/^#sync=([\w-]+),(\d+)$/);
+    if (!m) return;
+    save('sync', { form: m[1], entry: m[2] });
+    history.replaceState(null, '', location.pathname);
+    queue({ test: true, at: Date.now() });
   }
   function hold(btn, fn) {
     let t; const label = btn.textContent;
@@ -176,5 +213,8 @@
   hold($('stop'), finish); hold($('cancel'), finish);
   const st = load('settings', null); if (st) { $('time').value = st.time; $('win').value = st.win; }
   refresh();
+  readSetupLink(); flush();
+  window.addEventListener('online', flush);
+  window.addEventListener('hashchange', readSetupLink);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
