@@ -19,6 +19,6 @@ r = night(motion: { m, s in m > 300 && m < 420 ? stir(s) : 0.005 }); check("stir
 r = night(motion: { _, s in s == 455 * 60 ? 1 : 0.005 }); check("single twitch is ignored", r.0 == .target, r)
 r = night(motion: { _, _ in nil }); check("no motion sensor still rings", r.0 == .target && r.1 == 480, r)
 r = night(motion: { m, s in m > 440 ? stir(s) : 0.005 }, window: 20); check("shorter window respected", r.1 >= 460, r)
-r = night(motion: { m, s in m > 445 && s % 25 == 0 ? 0.2 : 0.005 }, hr: { $0 > 445 ? 64 : 55 }); check("raised heart rate plus slight motion rings early", r.0 == .light, r)
+r = night(motion: { m, s in m > 445 && s % 25 == 0 ? 0.2 : 0.005 }, hr: { $0 > 445 ? 64 : 55 }); check("raised heart rate plus slight motion is ignored", r.0 == .target, r)
 r = night(motion: { _, _ in 0.005 }, hr: { $0 > 445 ? 64 : 55 }); check("heart rate alone is ignored", r.0 == .target, r)
 exit(failed == 0 ? 0 : 1)

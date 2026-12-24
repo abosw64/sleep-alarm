@@ -2,7 +2,7 @@ import Foundation
 
 enum WakeReason: String { case light, target }
 
-/// Estimates light sleep from wrist motion and heart rate. Times are seconds (Double: Int is 32-bit on Series 3).
+/// Estimates light sleep from wrist motion. Heart rate is only recorded. Times are seconds (Double: Int is 32-bit on Series 3).
 struct Detector {
     struct Epoch { let time: Double; let activity: Double; let heartRate: Double? }
     static let epochLength = 30.0
@@ -46,12 +46,9 @@ struct Detector {
         let recent = epochs.filter { $0.time >= now - 300 }
         guard base.count >= 40, recent.count >= 6 else { return false }
         let usual = Self.median(base.map(\.activity)), level = Self.mean(recent.map(\.activity))
-        let phase = ((now - onset) / 60).truncatingRemainder(dividingBy: 90)
-        let k = now - onset > 3600 && (phase < 15 || phase > 75) ? 0.7 : 1.0 // weak cycle hint
-        let moving = level > usual + 0.05 * k && recent.filter { $0.activity > usual + 0.08 * k }.count >= 2
-        let baseHR = base.compactMap(\.heartRate), recentHR = recent.compactMap(\.heartRate)
-        let raised = baseHR.count >= 20 && recentHR.count >= 3 && Self.mean(recentHR) > Self.median(baseHR) + 4
-        return moving || (raised && level > usual + 0.02 * k)
+        // Settings checked against lab-scored nights (see README). A 90-minute cycle rule and a
+        // heart rate trigger did not improve results there, so neither is used.
+        return level > usual + 0.05 && recent.contains { $0.activity > usual + 0.08 }
     }
 
     func decide(_ now: Double) -> WakeReason? {

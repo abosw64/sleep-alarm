@@ -56,19 +56,13 @@
       if (last.length === 20 && t - last[0].t < 12 * MIN && mean(last.map(e => e.s)) < 0.08) this.onset = last[0].t;
       else if (t - this.start >= 45 * MIN) this.onset = t; // noisy room or snoring
     }
-    nearCycleEnd(now) {
-      if (this.onset === null) return false;
-      const m = ((now - this.onset) / MIN) % 90;
-      return now - this.onset > 60 * MIN && (m < 15 || m > 75);
-    }
     isLight(now) {
       if (this.onset === null) return false;
       const base = this.epochs.filter(e => e.t >= this.onset && e.t < now - 5 * MIN).map(e => e.s);
       const recent = this.epochs.filter(e => e.t >= now - 5 * MIN).map(e => e.s);
       if (base.length < 40 || recent.length < 6) return false;
       const usual = pct(base, 0.5);
-      const k = this.nearCycleEnd(now) ? 0.7 : 1; // weak hint only
-      return mean(recent) > usual + 0.06 * k && recent.filter(s => s > usual + 0.1 * k).length >= 2;
+      return mean(recent) > usual + 0.06 && recent.filter(s => s > usual + 0.1).length >= 2;
     }
     decide(now) {
       if (now >= this.target) return 'target';
