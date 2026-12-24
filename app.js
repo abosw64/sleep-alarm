@@ -115,12 +115,12 @@
     const echo = ctx.createDelay(1), back = ctx.createGain();
     echo.delayTime.value = 0.45; back.gain.value = 0.3;
     echo.connect(back).connect(echo); echo.connect(out);
-    const rise = (from, sec) => {
+    const rise = (from, sec, to = 0.5) => {
       out.gain.cancelScheduledValues(ctx.currentTime);
       out.gain.setValueAtTime(from, ctx.currentTime);
-      out.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + sec);
+      out.gain.exponentialRampToValueAtTime(to, ctx.currentTime + sec);
     };
-    rise(0.03, rampSec);
+    rise(0.02, rampSec);
     const c = chime = { out, firm: false, id: 0 };
     let fullAt = Date.now() + rampSec * 1000, step = 0;
     const tone = (f, delay, attack, length, level, type) => {
@@ -130,21 +130,22 @@
       o.connect(g); g.connect(out); if (type === 'sine') g.connect(echo);
       o.start(t); o.stop(t + length + 0.05);
     };
-    const gentle = [[523, 784], [587, 880], [659, 1047], [784, 1175], [659, 988], [587, 784]];
+    // Four calm chords, each played as a slow rising phrase
+    const chords = [[196, 247, 294, 370], [165, 196, 247, 294], [131, 196, 247, 330], [147, 220, 294, 330]];
     const beat = () => {
       if (chime !== c) return;
       if (ctx.state !== 'running') { ctx.resume(); c.id = setTimeout(beat, 500); return; }
       const now = Date.now();
-      if (now >= target && fullAt > now + 45000) { fullAt = now + 45000; rise(Math.max(0.03, out.gain.value), 45); }
-      c.firm = now > fullAt + 90000;
-      if (c.firm) {
-        [659, 784, 988, 1319].forEach((f, i) => tone(f, i * 0.22, 0.02, 0.6, 0.7, 'triangle'));
-        c.id = setTimeout(beat, 1500);
-      } else {
-        const [low, high] = gentle[step++ % gentle.length];
-        tone(low, 0, 0.25, 3, 0.45, 'sine'); tone(high, 0.6, 0.3, 2.8, 0.3, 'sine');
-        c.id = setTimeout(beat, now < fullAt ? 3200 : 2400);
-      }
+      if (now >= target && fullAt > now + 45000) { fullAt = now + 45000; rise(Math.max(0.02, out.gain.value), 45); }
+      if (!c.firm && now > fullAt + 90000) { c.firm = true; rise(Math.max(0.02, out.gain.value), 15, 0.9); }
+      const gap = c.firm ? 0.26 : 0.48;
+      chords[step++ % chords.length].forEach((f, i) => {
+        // Low and warm; the quiet octave keeps it audible on a phone speaker. The firm version moves up to be heard.
+        tone(f, i * gap, 0.08, 2.6, 0.5, 'sine');
+        tone(f * 2, i * gap, 0.06, 1.4, c.firm ? 0.35 : 0.08, 'sine');
+        if (c.firm) tone(f * 4, i * gap, 0.03, 0.8, 0.15, 'sine');
+      });
+      c.id = setTimeout(beat, c.firm ? 1500 : 4200);
     };
     beat();
   }
@@ -179,7 +180,8 @@
   let sending = false;
   async function flush() {
     const sync = load('sync', null);
-    if (!sync || sending) return;
+    if (!sync) { $('sync').textContent = 'Not connected to a Google Form. Night data stays on this phone.'; return; }
+    if (sending) return;
     sending = true;
     try {
       for (let box = load('outbox', []); box.length; box = load('outbox', [])) {
@@ -202,7 +204,7 @@
   }
   const queue = item => { if (load('sync', null)) { save('outbox', [...load('outbox', []), { id: deviceId(), ...item }].slice(-14)); flush(); } };
   function readSetupLink() {
-    const m = location.hash.match(/^#sync=([\w-]+),(\d+)$/);
+    const m = decodeURIComponent(location.hash).match(/#sync=([\w-]+),\s*(\d+)/);
     if (!m) return;
     save('sync', { form: m[1], entry: m[2] });
     history.replaceState(null, '', location.pathname);
