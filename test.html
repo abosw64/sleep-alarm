@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Tests</title><pre id="out"></pre>
+<script src="core.js"></script>
+<script>
+const all = [];
+const test = (n, f) => all.push([n, f]);
+const assert = { ok(v, m) { if (!v) throw Error('expected true ' + (m || '')); }, equal(a, b) { if (a !== b) throw Error(a + ' !== ' + b); } };
+</script>
+<script src="test.js"></script>
+<script>
+const [part, parts] = (new URLSearchParams(location.search).get('part') || '0/1').split('/').map(Number);
+let bad = 0, n = 0;
+all.forEach(([name, f], i) => { if (i % parts !== part) return; n++; let r = 'ok  '; try { f(); } catch (e) { bad++; r = 'FAIL'; name += ' :: ' + e.message; } out.textContent += r + ' ' + name + '\n'; });
+out.textContent += `RESULT ${n - bad}/${n} passed\n`;
+</script>

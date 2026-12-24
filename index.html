@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Sleep Alarm</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#000;color:#e8e2d9;font:17px/1.45 system-ui,sans-serif;min-height:100dvh}
+main{max-width:430px;margin:auto;padding:max(28px,env(safe-area-inset-top)) 22px 40px}
+h1{font-size:26px;margin:0 0 24px}
+label{display:block;margin:20px 0 6px;color:#b5aca0}
+input,select,button{font:inherit;color:inherit;width:100%;border:1px solid #3a352f;border-radius:14px;background:#171513;padding:14px;min-height:52px}
+input[type=time]{font-size:36px;text-align:center}
+button{margin-top:14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.go{background:#e79a4b;border-color:#e79a4b;color:#1b1005;font-weight:650}
+.note{color:#a0978b;font-size:15px}
+#msg{color:#ffb38a}
+#night,#ring{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#face{color:#7a5230}
+#clock{font-size:64px;font-variant-numeric:tabular-nums}
+#night button{width:auto;border:0;background:none;color:#7a5230}
+#ring{background:#2a1a0c}
+#ring .t{font-size:72px}
+#ring button{max-width:340px}
+</style>
+</head>
+<body>
+<main id="setup">
+  <h1>Sleep Alarm</h1>
+  <label for="time">Wake me no later than</label>
+  <input id="time" type="time" value="07:00">
+  <label for="win">Look for light sleep during the last</label>
+  <select id="win"><option value="45">45 minutes</option><option value="30">30 minutes</option><option value="20">20 minutes</option></select>
+  <button id="start" class="go">Start</button>
+  <button id="resume" hidden>Resume tonight's session</button>
+  <button id="testBtn">Test the alarm sound</button>
+  <p id="msg" role="alert"></p>
+  <p class="note"><b>Set a backup in the Clock app.</b> If this page closes or the phone locks, it can't ring.</p>
+  <p class="note">Plug the phone in, turn the volume up, and place it beside your pillow on a hard surface. Leave this page open and don't lock the phone. Sound is measured on the phone and never recorded or sent anywhere.</p>
+  <p class="note" id="last"></p>
+  <button id="export" hidden>Export night data</button>
+</main>
+<section id="night" hidden>
+  <div id="face"><div id="clock"></div><div id="state"></div></div>
+  <button id="cancel">Hold to end</button>
+</section>
+<section id="ring" hidden>
+  <div class="t" id="ringTime"></div><p id="why"></p>
+  <button id="stop" class="go">Hold to stop</button>
+  <button id="snooze">Snooze 5 minutes</button>
+</section>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
