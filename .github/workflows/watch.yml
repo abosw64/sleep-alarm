@@ -1,0 +1,30 @@
+name: Watch app
+on:
+  push:
+    paths: ['watch/**', '.github/workflows/watch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -O watch/Sources/Detector.swift watch/Tests/main.swift -o t && ./t
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for Series 3 (unsigned)
+        run: |
+          set -eo pipefail
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "Using $X"
+          export DEVELOPER_DIR="$X/Contents/Developer"
+          command -v xcodegen || brew install xcodegen
+          cd watch && xcodegen generate
+          xcodebuild -project SleepAlarm.xcodeproj -scheme SleepAlarm -sdk watchos -configuration Release \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning:|BUILD'
+          A=build/Build/Products/Release-watchos/SleepAlarm.app/SleepAlarm
+          lipo -archs "$A"; lipo -archs "$A" | grep -q armv7k

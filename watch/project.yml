@@ -1,0 +1,32 @@
+name: SleepAlarm
+options:
+  bundleIdPrefix: io.github.abosw64
+targets:
+  SleepAlarm:
+    type: application
+    platform: watchOS
+    deploymentTarget: "8.0"
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abosw64.sleepalarm.watchkitapp
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Sleep Alarm
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKWatchOnly: true
+        WKBackgroundModes: [workout-processing]
+        NSHealthShareUsageDescription: Heart rate helps estimate when you are sleeping lightly.
+        NSHealthUpdateUsageDescription: A workout session keeps the alarm running overnight. The workout is not saved.
+        NSMotionUsageDescription: Wrist movement helps estimate when you are sleeping lightly.
+    entitlements:
+      path: Generated/SleepAlarm.entitlements
+      properties:
+        com.apple.developer.healthkit: true
