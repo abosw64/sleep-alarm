@@ -35,8 +35,8 @@ button{margin-top:14px;touch-action:manipulation;-webkit-user-select:none;user-s
   <h1>Sleep Alarm</h1>
   <label for="time">Wake me no later than</label>
   <input id="time" type="time" value="07:00">
-  <label for="win">Look for light sleep during the last</label>
-  <select id="win"><option value="45">45 minutes</option><option value="30">30 minutes</option><option value="20">20 minutes</option></select>
+  <label for="win">Look for light sleep during the last <output id="winText">45 minutes</output></label>
+  <input id="win" type="range" min="0" max="90" step="5" value="45">
   <button id="start" class="go">Start</button>
   <button id="resume" hidden>Resume tonight's session</button>
   <button id="testBtn">Test the alarm sound</button>
@@ -56,7 +56,7 @@ button{margin-top:14px;touch-action:manipulation;-webkit-user-select:none;user-s
   <button id="stop" class="go">Hold to stop</button>
   <button id="snooze">Snooze 5 minutes</button>
 </section>
-<script src="core.js?v=5"></script>
-<script src="app.js?v=6"></script>
+<script src="core.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

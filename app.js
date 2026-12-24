@@ -240,6 +240,8 @@
   };
   hold($('stop'), finish); hold($('cancel'), finish);
   const st = load('settings', null); if (st) { $('time').value = st.time; $('win').value = st.win; }
+  const showWindow = () => { $('winText').textContent = +$('win').value ? $('win').value + ' minutes' : '0 minutes (ring only at the set time)'; };
+  $('win').addEventListener('input', showWindow); showWindow();
   refresh();
   readSetupLink(); flush();
   window.addEventListener('online', flush);

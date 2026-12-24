@@ -35,7 +35,8 @@
         if (this.levels.length > 600) this.levels.shift();
         // Compare with the recent background, so a steady fan is ignored.
         if (this.levels.length < 30 || ++this.floorAge >= 10) { this.floor = pct(this.levels, 0.2); this.floorAge = 0; }
-        loud = db > this.floor + 8;
+        // The last 15 s catch new steady noise quickly, such as rain starting.
+        loud = db > Math.max(this.floor, pct(this.levels.slice(-15), 0.2)) + 8;
         this.seconds++;
       } else if (motion > 0) this.seconds++;
       if (loud || motion > 0.15) this.active++;

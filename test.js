@@ -33,6 +33,13 @@ test('one bang does not ring', () => {
 test('fan switching on is treated as background', () => {
   const r = night((m, s) => (m > 200 ? -40 : -60) + (s % 3)); assert.equal(r.why, 'target');
 });
+test('rain starting inside the window does not ring', () => {
+  const r = night((m, s) => (m > 455 ? -38 + (s * 7) % 5 : quiet(m, s))); assert.equal(r.why, 'target');
+});
+test('stirring is still noticed during rain', () => {
+  const r = night((m, s) => (m > 450 && s % 6 === 0 ? -20 : m > 100 ? -38 + (s * 7) % 5 : quiet(m, s)));
+  assert.equal(r.why, 'light'); assert.ok(r.minute > 450 && r.minute < 460, String(r.minute));
+});
 test('steady snoring all night does not ring early', () => {
   const r = night((m, s) => (s % 4 === 0 ? -35 : -60)); assert.equal(r.why, 'target');
 });
